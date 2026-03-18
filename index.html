@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>지구를 지키는 가벼운 밥상 차리기 게임</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            text-align: center;
+            background-color: #f4f9f4;
+            margin: 0;
+            padding: 20px;
+        }
+        #game-container {
+            max-width: 950px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        h1, h2 { color: #2e7d32; }
+        .hidden { display: none; }
+        input[type="text"] {
+            padding: 12px;
+            font-size: 16px;
+            width: 80%;
+            margin-bottom: 20px;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 18px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover { background-color: #45a049; }
+        
+        /* 라운드 순서 안내 */
+        #round-order-display {
+            font-size: 18px;
+            color: #555;
+            background-color: #e8f5e9;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .turn-indicator {
+            font-size: 26px;
+            color: #d32f2f;
+            margin: 20px 0;
+            font-weight: bold;
+            background-color: #ffebee;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .items-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .item-card {
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            padding: 10px;
+            background-color: #fff;
+            transition: transform 0.2s;
+        }
+        .item-card:hover { transform: scale(1.05); border-color: #4CAF50; }
+        .item-card img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            background-color: #eee;
+        }
+        .item-card button {
+            background-color: #ff9800;
+            font-size: 15px;
+            width: 100%;
+            padding: 8px;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        .item-card button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        #round-result-screen {
+            background-color: #e8f5e9;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+        .choice-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            text-align: left;
+            border-left: 5px solid #4CAF50;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .choice-header {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+        .choice-comment {
+            font-size: 16px;
+            color: #555;
+            background-color: #f9f9f9;
+            padding: 10px;
+            border-radius: 5px;
+            line-height: 1.5;
+        }
+        .highlight-score { color: #d32f2f; font-weight: bold; }
+
+        .standings-box {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: left;
+            font-size: 20px;
+            line-height: 1.8;
+            border: 2px solid #4CAF50;
+            margin-bottom: 20px;
+        }
+
+        .rank { font-size: 24px; margin: 15px 0; }
+        .gold { color: #FFD700; font-size: 32px; font-weight: bold; text-shadow: 1px 1px 2px #aaa;}
+        .silver { color: #C0C0C0; font-size: 28px; font-weight: bold; text-shadow: 1px 1px 2px #aaa;}
+        .bronze { color: #CD7F32; font-size: 26px; font-weight: bold; text-shadow: 1px 1px 2px #aaa;}
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="start-screen">
+        <h1>🍚 가벼운 밥상 차리기 게임 🌏</h1>
+        <p>참여할 어린이들의 이름을 띄어쓰기로 구분해서 적어주세요!<br>(예: 민희 영철 영수 민영)</p>
+        <input type="text" id="player-names" placeholder="이름을 입력하세요">
+        <br>
+        <button onclick="startGame()">게임 시작하기</button>
+    </div>
+
+    <div id="play-screen" class="hidden">
+        <h2 id="round-title"></h2>
+        <div id="round-order-display"></div> <div class="turn-indicator" id="turn-indicator"></div>
+        <div class="items-grid" id="items-grid"></div>
+    </div>
+
+    <div id="round-result-screen" class="hidden">
+        <h2 id="round-result-title"></h2>
+        
+        <h3>🍽️ 이번 라운드 선택 결과 및 해설</h3>
+        <div id="round-choices-list"></div>
+        
+        <h3>🏆 현재 순위 (누적 점수)</h3>
+        <div id="current-standings" class="standings-box"></div>
+        <button id="next-round-btn" onclick="nextRound()">다음 라운드로 가기 ➡️</button>
+    </div>
+
+    <div id="final-result-screen" class="hidden">
+        <h1>🎊 최종 결과 발표 🎊</h1>
+        <p>지구를 생각하는 가벼운 밥상을 차린 멋진 어린이들은 누구일까요?</p>
+        <div id="ranking-list" class="standings-box" style="text-align: center; border:none; box-shadow:none;"></div>
+        <br>
+        <button onclick="location.reload()">다시 하기</button>
+    </div>
+</div>
+
+<script>
+    const foodData = [
+        {
+            title: "1라운드: 밥을 골라요! (각 메뉴는 2명까지만)",
+            items: [
+                { name: "콩밥", score: 100, img: "콩밥.png", comment: "식물성 단백질 듬뿍! 고기를 대신할 수 있는 훌륭한 밥이에요. 최고!" },
+                { name: "잡곡밥", score: 95, img: "잡곡밥.png", comment: "여러 가지 곡물이 섞여 있어 건강에도 좋고 지구에도 아주 좋아요!" },
+                { name: "보리밥", score: 90, img: "보리밥.png", comment: "우리 땅에서 잘 자라는 보리! 푸드 마일리지가 낮아 훌륭한 선택이에요." },
+                { name: "현미밥", score: 80, img: "현미밥.png", comment: "쌀을 덜 깎아내서(가공을 덜 해서) 공장을 덜 돌렸어요! 에너지를 아꼈네요." },
+                { name: "쌀밥", score: 60, img: "쌀밥.png", comment: "하얀 쌀밥은 맛있지만, 벼를 하얗게 깎는 가공 과정에서 에너지가 꽤 많이 들어가요." }
+            ]
+        },
+        {
+            title: "2라운드: 따끈한 국/탕/찌개를 골라요!",
+            items: [
+                { name: "콩나물국", score: 100, img: "콩나물국.png", comment: "채소 위주의 맑은 국물! 오랫동안 끓이지 않아도 돼서 가스(에너지)를 아꼈어요." },
+                { name: "미역국", score: 95, img: "미역국.png", comment: "바다에서 이산화탄소를 쪽쪽 흡수해 주는 고마운 미역으로 끓였어요! 훌륭해요." },
+                { name: "된장국", score: 90, img: "된장국.png", comment: "우리 전통 발효 식품인 된장과 채소가 어우러져 지구에 아주 착한 음식이에요." },
+                { name: "된장찌개", score: 85, img: "된장찌개.png", comment: "보글보글 맛있는 된장찌개! 채소와 두부가 들어가면 지구에 아주 좋아요." },
+                { name: "순두부찌개", score: 80, img: "순두부찌개.png", comment: "콩으로 만든 부드러운 두부! 하지만 해물이나 고기가 들어가면 점수가 살짝 낮아져요." },
+                { name: "김치찌개", score: 75, img: "김치찌개.png", comment: "한국인의 소울푸드! 하지만 찌개용 돼지고기나 가공 햄이 자주 들어가서 점수가 살짝 깎였어요." },
+                { name: "소고기무국", score: 40, img: "소고기무국.png", comment: "무는 참 좋은 채소지만, 엄청난 양의 메탄가스를 뿜어내는 '소고기'가 들어가서 탄소 발자국이 무거워졌어요. 아쉽습니다!" },
+                { name: "설렁탕", score: 30, img: "설렁탕.png", comment: "앗! 소고기와 뼈를 가스 불로 아주 오~래 끓여야 해서 에너지를 엄청나게 써요. 온실가스가 뿜뿜!" },
+                { name: "육개장", score: 20, img: "육개장.png", comment: "소고기도 듬뿍 들어가고, 여러 재료를 복잡하게 다듬고 푹 끓여야 해서 탄소를 아주 많이 배출해요." }
+            ]
+        },
+        {
+            title: "3라운드: 맛있는 반찬을 골라요!",
+            items: [
+                { name: "시금치무침", score: 100, img: "시금치무침.png", comment: "파릇파릇한 채소 반찬은 언제나 지구를 웃게 만들어요! 완벽한 선택입니다." },
+                { name: "콩나물무침", score: 100, img: "콩나물무침.png", comment: "물만 주면 쑥쑥 자라는 콩나물! 환경을 오염시키지 않고 자라서 탄소 발자국이 깃털처럼 가벼워요." },
+                { name: "김치(국산)", score: 90, img: "김치.png", comment: "우리 땅에서 난 배추와 무로 만든 훌륭한 저장 식품이에요." },
+                { name: "멸치볶음", score: 80, img: "멸치볶음.png", comment: "멸치는 바다 생물 중에서도 작은 편이라 고등어나 오징어보다 탄소 발자국이 적은 편이에요!" },
+                { name: "달걀후라이", score: 70, img: "달걀후라이.png", comment: "동물(닭)에게서 얻는 반찬이라 식물성 반찬보다는 점수가 낮지만, 소고기나 돼지고기보다는 훨씬 나아요!" },
+                { name: "잡채", score: 65, img: "잡채.png", comment: "맛있지만 당면을 공장에서 만들어야 하고, 여러 채소와 고기를 따로따로 볶아야 해서 에너지가 꽤 많이 들어요." },
+                { name: "고등어구이", score: 60, img: "고등어구이.png", comment: "생선을 먼 바다에서 잡아 우리 식탁까지 오기 위해 배와 트럭이 기름을 많이 썼어요." },
+                { name: "닭볶음", score: 50, img: "닭볶음.png", comment: "닭고기는 소고기보단 낫지만, 공장식 축산업에서 키워지는 고기 반찬이라 탄소 발자국이 꽤 무거워요." },
+                { name: "제육볶음(국산)", score: 40, img: "제육볶음.png", comment: "맛있는 제육볶음! 하지만 많은 돼지를 키우기 위해 숲을 깎고 엄청난 물과 사료를 써야 해서 지구가 힘들어해요." },
+                { name: "삼겹살(수입산)", score: 25, img: "삼겹살.png", comment: "앗! 고기인 데다가 외국에서 커다란 화물선을 타고 바다를 건너왔어요. 푸드 마일리지가 엄청나게 높아요!" },
+                { name: "불고기(호주산)", score: 15, img: "불고기.png", comment: "이런! 엄청난 메탄가스를 뿜어내는 소고기인데, 심지어 저 멀리 호주에서 비행기나 배를 타고 날아왔어요. 탄소 뿜뿜!" }
+            ]
+        },
+        {
+            title: "마지막 라운드: 상큼한 후식을 골라요!",
+            items: [
+                { name: "딸기", score: 100, img: "딸기.png", comment: "딩동댕! 지금은 3월, 봄을 알리는 대표적인 제철 과일이에요. 제철 과일은 억지로 키울 필요가 없어서 지구를 지키는 최고의 선택!" },
+                { name: "방울토마토", score: 95, img: "방울토마토.png", comment: "봄부터 맛있게 먹을 수 있고, 우리나라에서 쉽게 구할 수 있어서 푸드 마일리지가 아주 낮아요." },
+                { name: "사과", score: 90, img: "사과.png", comment: "가을에 수확해서 봄까지 잘 보관해둔 훌륭한 우리 과일이에요. 수입 과일보다 훨씬 좋아요." },
+                { name: "참외", score: 85, img: "참외.png", comment: "원래는 여름 과일이지만 늦봄부터 나오기 시작해요. 온실(비닐하우스)을 따뜻하게 데우는 데 에너지가 약간 쓰였어요." },
+                { name: "귤", score: 80, img: "귤.png", comment: "귤은 한겨울 과일이라 3월에는 제철이 지났어요. 겨울에 먹었으면 100점이었을 텐데 아쉽네요!" },
+                { name: "수박", score: 70, img: "수박.png", comment: "앗! 수박은 푹푹 찌는 한여름 과일이에요. 3월 봄에 수박을 키우려면 비닐하우스에 난방을 엄청나게 틀어야 해서 지구가 뜨거워져요." },
+                { name: "복숭아", score: 70, img: "복숭아.png", comment: "복숭아도 한여름 과일이에요. 제철이 아닌 과일을 먹으려다 보니 에너지가 너무 많이 낭비되었어요." },
+                { name: "바나나(필리핀산)", score: 40, img: "바나나.png", comment: "저 멀리 더운 나라 필리핀에서 엄청난 매연을 뿜는 배를 타고 날아왔어요. 푸드 마일리지 폭발!" },
+                { name: "오렌지(미국산)", score: 35, img: "오렌지.png", comment: "바다 건너 미국에서 오느라 화물선이 지구에 나쁜 가스를 잔뜩 내뿜었어요. 수입 과일은 탄소 발자국이 아주 크답니다." },
+                { name: "키위(뉴질랜드산)", score: 30, img: "키위.png", comment: "세상에! 지구 반대편 뉴질랜드에서 왔어요. 맛은 있지만 비행기/배 마일리지가 너무 높아서 지구가 콜록콜록 아파요." }
+            ]
+        }
+    ];
+
+    let originalPlayers = [];
+    let players = []; // 이번 라운드의 실제 순서 배열
+    let scores = {};
+    let currentRoundIdx = 0;
+    let currentPlayerIdx = 0;
+    
+    let currentRoundChoices = {}; 
+    let itemSelectCounts = {};
+
+    function startGame() {
+        const input = document.getElementById("player-names").value.trim();
+        if (!input) {
+            alert("이름을 입력해주세요!");
+            return;
+        }
+        
+        originalPlayers = input.split(" ").filter(name => name !== "");
+        originalPlayers.forEach(name => scores[name] = 0);
+        
+        document.getElementById("start-screen").classList.add("hidden");
+        document.getElementById("play-screen").classList.remove("hidden");
+        
+        loadRound();
+    }
+
+    function setFairOrder() {
+        const n = originalPlayers.length;
+        const mid = Math.ceil(n / 2);
+
+        if (currentRoundIdx === 0) {
+            // 1라운드: 원래 순서대로
+            players = [...originalPlayers];
+        } else if (currentRoundIdx === 1) {
+            // 2라운드: 완전 역순
+            players = [...originalPlayers].reverse();
+        } else if (currentRoundIdx === 2) {
+            // 3라운드: 반으로 갈라서 뒤쪽을 앞쪽으로 (예: 1234 -> 3412)
+            players = [...originalPlayers.slice(mid), ...originalPlayers.slice(0, mid)];
+        } else if (currentRoundIdx === 3) {
+            // 4라운드: 3라운드의 역순 (예: 3412 -> 2143)
+            players = [...originalPlayers.slice(mid), ...originalPlayers.slice(0, mid)].reverse();
+        }
+    }
+
+    function loadRound() {
+        setFairOrder(); // 라운드에 맞는 공정한 순서 배정
+        
+        const roundData = foodData[currentRoundIdx];
+        document.getElementById("round-title").innerText = roundData.title;
+        document.getElementById("round-order-display").innerText = `📋 이번 라운드 배정 순서: ${players.join(" ➡️ ")}`;
+        
+        currentPlayerIdx = 0;
+        currentRoundChoices = {}; 
+        itemSelectCounts = {};    
+        
+        roundData.items.forEach(item => {
+            itemSelectCounts[item.name] = 0;
+        });
+
+        updateTurnIndicator();
+        renderItems();
+    }
+
+    function updateTurnIndicator() {
+        const indicator = document.getElementById("turn-indicator");
+        indicator.innerText = `👉 현재 순서: [ ${players[currentPlayerIdx]} ] 어린이, 골라주세요!`;
+    }
+
+    function renderItems() {
+        const grid = document.getElementById("items-grid");
+        grid.innerHTML = "";
+        
+        const roundData = foodData[currentRoundIdx];
+        
+        roundData.items.forEach(item => {
+            const count = itemSelectCounts[item.name];
+            const disabled = count >= 2 ? "disabled" : "";
+            const btnText = count >= 2 ? "선택 마감" : "선택하기";
+            
+            const cardHtml = `
+                <div class="item-card">
+                    <img src="${item.img}" alt="${item.name}">
+                    <h3>${item.name}</h3>
+                    <button ${disabled} onclick="selectItem('${item.name}', ${item.score}, '${item.comment}')">${btnText}</button>
+                </div>
+            `;
+            grid.innerHTML += cardHtml;
+        });
+    }
+
+    function selectItem(itemName, itemScore, itemComment) {
+        const currentPlayer = players[currentPlayerIdx];
+        
+        currentRoundChoices[currentPlayer] = { 
+            name: itemName, 
+            score: itemScore,
+            comment: itemComment
+        };
+        itemSelectCounts[itemName]++;
+        
+        currentPlayerIdx++;
+        
+        if (currentPlayerIdx >= players.length) {
+            showRoundResult();
+        } else {
+            updateTurnIndicator();
+            renderItems();
+        }
+    }
+
+    function showRoundResult() {
+        document.getElementById("play-screen").classList.add("hidden");
+        document.getElementById("round-result-screen").classList.remove("hidden");
+        
+        document.getElementById("round-result-title").innerText = `${currentRoundIdx + 1}라운드 결과 공개!`;
+
+        let choicesHtml = "";
+        // 결과 공개는 보기 좋게 원래 입력했던 이름 순서대로 정렬해서 보여줍니다.
+        originalPlayers.forEach(name => {
+            const choice = currentRoundChoices[name];
+            scores[name] += choice.score; 
+            
+            choicesHtml += `
+                <div class="choice-item">
+                    <div class="choice-header">
+                        <strong>${name}</strong> 어린이가 <strong>[${choice.name}]</strong>을(를) 골랐습니다! 
+                        <span class="highlight-score">(점수: ${choice.score}점)</span>
+                    </div>
+                    <div class="choice-comment">
+                        💡 <strong>해설:</strong> ${choice.comment}
+                    </div>
+                </div>
+            `;
+        });
+        document.getElementById("round-choices-list").innerHTML = choicesHtml;
+
+        const sortedPlayers = [...originalPlayers].sort((a, b) => scores[b] - scores[a]);
+        let standingsHtml = "<ol>";
+        sortedPlayers.forEach(name => {
+            standingsHtml += `<li><strong>${name}</strong> : ${scores[name]}점</li>`;
+        });
+        standingsHtml += "</ol>";
+        document.getElementById("current-standings").innerHTML = standingsHtml;
+
+        const btn = document.getElementById("next-round-btn");
+        if (currentRoundIdx === foodData.length - 1) {
+            btn.innerText = "최종 결과 발표 보기 🎊";
+        } else {
+            btn.innerText = "다음 라운드로 가기 ➡️";
+        }
+    }
+
+    function nextRound() {
+        document.getElementById("round-result-screen").classList.add("hidden");
+        currentRoundIdx++;
+        
+        if (currentRoundIdx >= foodData.length) {
+            showFinalResults();
+        } else {
+            document.getElementById("play-screen").classList.remove("hidden");
+            loadRound();
+        }
+    }
+
+    function showFinalResults() {
+        document.getElementById("final-result-screen").classList.remove("hidden");
+        
+        const sortedPlayers = [...originalPlayers].sort((a, b) => scores[b] - scores[a]);
+        const rankingList = document.getElementById("ranking-list");
+        let html = "";
+        
+        const medals = ["gold", "silver", "bronze"];
+        
+        sortedPlayers.forEach((name, index) => {
+            if (index < 3) {
+                html += `<div class="rank ${medals[index]}">${index + 1}등: ${name} 어린이 (${scores[name]}점) 🏅</div>`;
+            } else {
+                html += `<div class="rank">${index + 1}등: ${name} 어린이 (${scores[name]}점)</div>`;
+            }
+        });
+        
+        rankingList.innerHTML = html;
+    }
+</script>
+
+</body>
+</html>
